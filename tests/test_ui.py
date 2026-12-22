@@ -234,6 +234,19 @@ async def test_stage_fields_and_translations_match_editable_hints():
             == (catalog["plugins.src_adapter.config.stage.fuel_reserve.tip"])
         )
 
+        if locale == "en-US":
+            options = messages["plugins"]["src_adapter"]["config"]["stage"][
+                "materials"
+            ]["options"]
+            assert options["Calyx_Golden_Aether_Penacony"].endswith(
+                "(Bud of Aether, Penacony)"
+            )
+            assert "Lynx / Fu Xuan / Xueyi" in options["Stagnant_Shadow_Abomination"]
+            # All option labels, not the protocol identifiers, must be readable in English.
+            assert not any(
+                re.search(r"[\u3400-\u9fff]", value) for value in options.values()
+            )
+
 
 async def test_account_tooltips_and_server_options():
     from src_adapter.constants import STARRAIL_PACKAGE_NAME
