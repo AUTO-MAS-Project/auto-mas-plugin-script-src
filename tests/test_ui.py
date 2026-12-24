@@ -41,7 +41,7 @@ NAME = "src_adapter"
 SOURCE = Path(__file__).resolve().parents[1]
 PACKAGE = Path(src_adapter.__file__).resolve().parent
 UI = PACKAGE / "ui"
-LOCALES = ("zh-CN", "en-US", "ja-JP")
+LOCALES = ("zh-CN", "en-US", "ja-JP", "de-DE", "sv-SE", "zh-TW")
 
 
 async def test_game_binding_accepts_only_emulators_and_clears_deleted_target(
@@ -233,6 +233,19 @@ async def test_stage_fields_and_translations_match_editable_hints():
             messages["plugins"]["src_adapter"]["config"]["stage"]["fuel_reserve"]["tip"]
             == (catalog["plugins.src_adapter.config.stage.fuel_reserve.tip"])
         )
+
+        if locale == "en-US":
+            options = messages["plugins"]["src_adapter"]["config"]["stage"][
+                "materials"
+            ]["options"]
+            assert options["Calyx_Golden_Aether_Penacony"].endswith(
+                "(Bud of Aether, Penacony)"
+            )
+            assert "Lynx / Fu Xuan / Xueyi" in options["Stagnant_Shadow_Abomination"]
+            # All option labels, not the protocol identifiers, must be readable in English.
+            assert not any(
+                re.search(r"[\u3400-\u9fff]", value) for value in options.values()
+            )
 
 
 async def test_account_tooltips_and_server_options():
