@@ -41,7 +41,7 @@ NAME = "src_adapter"
 SOURCE = Path(__file__).resolve().parents[1]
 PACKAGE = Path(src_adapter.__file__).resolve().parent
 UI = PACKAGE / "ui"
-LOCALES = ("zh-CN", "en-US", "ja-JP")
+LOCALES = ("zh-CN", "en-US", "ja-JP", "de-DE", "sv-SE", "zh-TW")
 
 
 async def test_game_binding_accepts_only_emulators_and_clears_deleted_target(
