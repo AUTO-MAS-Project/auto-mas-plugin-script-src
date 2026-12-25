@@ -24,7 +24,6 @@ from app.models.config import (
     PluginRecord,
     PluginRegistryCollection,
 )
-from app.models.schema import DeclarativeBlockOut, HostBlockOut
 from app.plugin.calls import CallGate
 from app.plugin.frontend import MountedFrontend
 from app.plugin.http import HttpRegistry
@@ -291,9 +290,18 @@ async def test_user_page_binding_and_assets(monkeypatch):
     assert frontend is not None
     assert frontend.diagnostics == []
     assert [binding.model_dump(exclude_none=True) for binding in frontend.bindings] == [
-        {"surface": "user", "page": "user", "scriptType": "SRC"}
+        {"surface": "user", "page": "user", "scriptType": "SRC"},
+        {"surface": "script", "page": "script", "scriptType": "SRC"},
+        {"surface": "setup", "page": "script", "scriptType": "SRC"},
     ]
-    assert frontend.block_pages == frozenset()
+    script_page = frontend.pages["script"]["web"]
+    assert script_page.panelApi == 2
+    assert script_page.entry is None
+    assert [node.model_dump(exclude_none=True) for node in script_page.blueprint] == [
+        {"use": "declarative-group", "props": {"groups": ["info"]}},
+        {"use": "game-binding"},
+        {"use": "declarative-group", "props": {"groups": ["run", "updates"]}},
+    ]
 
     page_info = frontend.pages["user"]["web"]
     assert page_info.panelApi == 2
@@ -334,11 +342,11 @@ async def test_user_page_binding_and_assets(monkeypatch):
     await Adapter().pre_enable()
     script_uid, script = await Config.add_script("SRC")
     script_id = str(script_uid)
-    assert config_editor_context(script).blocks == [
-        DeclarativeBlockOut(groups=["info"]),
-        HostBlockOut(name="game_binding"),
-        DeclarativeBlockOut(groups=["run", "updates"]),
-    ]
+    script_ui = config_editor_context(script)
+    assert script_ui.frontendSurfaces == {
+        "script": frontend.surface_mount(name=NAME, page="script"),
+        "setup": frontend.surface_mount(name=NAME, page="script"),
+    }
 
     user_uid, user = await Config.add_user(script_id)
     user_id = str(user_uid)
@@ -348,7 +356,6 @@ async def test_user_page_binding_and_assets(monkeypatch):
     assert user.info.password == password["info"]["password"]
 
     ui = config_editor_context(user)
-    assert ui.blocks is None
     assert ui.frontendSurfaces == {
         "user": frontend.surface_mount(name=NAME, page="user")
     }

@@ -9,12 +9,49 @@
           "user.css"
         ]
       }
+    },
+    "script": {
+      "web": {
+        "panelApi": 2,
+        "blueprint": [
+          {
+            "use": "declarative-group",
+            "props": {
+              "groups": [
+                "info"
+              ]
+            }
+          },
+          {
+            "use": "game-binding"
+          },
+          {
+            "use": "declarative-group",
+            "props": {
+              "groups": [
+                "run",
+                "updates"
+              ]
+            }
+          }
+        ]
+      }
     }
   },
   "bindings": [
     {
       "surface": "user",
       "page": "user",
+      "scriptType": "SRC"
+    },
+    {
+      "surface": "script",
+      "page": "script",
+      "scriptType": "SRC"
+    },
+    {
+      "surface": "setup",
+      "page": "script",
       "scriptType": "SRC"
     }
   ]
