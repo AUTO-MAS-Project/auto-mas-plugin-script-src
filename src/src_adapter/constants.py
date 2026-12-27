@@ -11,6 +11,9 @@ STARRAIL_PACKAGE_NAME = {
 }
 """崩坏·星穹铁道包名映射表"""
 
+# 对齐 StarRailCopilot module/config/server.py 的 VALID_CLOUD_SERVER。
+STARRAIL_CLOUD_PACKAGE_NAME = {"CN-Official": "com.miHoYo.cloudgames.hkrpg"}
+
 STARRAIL_CN_UPDATE_LINK_URL = (
     "https://act-api-takumi.mihoyo.com/event/download_porter/link"
     "/hkrpg_cn/official/android_default"

@@ -212,7 +212,7 @@ class SrcGuiSession:
         deploy_set["Run"] = None
 
         # 模拟器基础配置
-        src_set["Alas"]["Emulator"]["GameClient"] = "android"
+        src_set["Alas"]["Emulator"].setdefault("GameClient", "android")
         src_set["Alas"]["Emulator"]["GameLanguage"] = "cn"
         src_set["Alas"]["Emulator"]["AdbRestart"] = True
 
