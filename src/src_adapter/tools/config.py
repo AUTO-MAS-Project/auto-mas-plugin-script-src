@@ -405,6 +405,12 @@ def _config_source(directory: Path, name: str) -> Path:
     )
 
 
+def read_src_game_client(directory: Path) -> str:
+    """按下发时相同的文件优先级读取客户端，旧配置缺少此项时沿用安卓端。"""
+    config = _utils_io.read_file(_config_source(directory, "src.json"))
+    return config["Alas"]["Emulator"].get("GameClient", "android")
+
+
 def _prepare_runtime_config_files(staging: Path, overlay: Path | None) -> None:
     for name in ("src.json", "deploy.yaml"):
         target = staging / name

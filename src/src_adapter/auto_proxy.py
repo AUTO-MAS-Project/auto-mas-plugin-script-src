@@ -52,13 +52,14 @@ from auto_mas_core.host.utils import (
 )
 from auto_mas_core.host.utils import io as _utils_io
 
-from .constants import STARRAIL_PACKAGE_NAME
+from .constants import STARRAIL_CLOUD_PACKAGE_NAME, STARRAIL_PACKAGE_NAME
 from .history import FailureReplay, save_history
 from .tools import (
     archive_mas_runtime_backup,
     ensure_game_updated,
     kill_src_processes,
     login,
+    mas_config_dir,
     poor_yaml_read,
     poor_yaml_write,
     promote_src_config_update,
@@ -70,6 +71,7 @@ from .tools import (
     validate_src_installation,
     write_src_process_state,
 )
+from .tools.config import read_src_game_client
 
 logger = get_logger("SRC脚本自动代理")
 
@@ -112,6 +114,19 @@ class AutoProxyTask(AutoProxyWorker):
         self.config_base, self.native_base = resolve_config_base(
             self.cur_user_config, CONFIG_BASE_SHARED
         )
+        self._game_client = "android"
+
+    def _runtime_source(self) -> Path:
+        """原生来源读任务开始前的快照，避免读到上一账号下发的客户端。"""
+        sid = self.script_info.script_id
+        if self.native_base:
+            return Path.cwd() / f"data/{sid}/Temp"
+        owner = (
+            "Default"
+            if self.config_base == CONFIG_BASE_SHARED
+            else str(self.cur_user_uid)
+        )
+        return mas_config_dir(sid, owner)
 
     async def _check_account(self) -> str:
 
@@ -127,17 +142,27 @@ class AutoProxyTask(AutoProxyWorker):
             await self.cur_user_item.set_state(status="跳过")
             return "今日代理次数已达上限, 跳过该账号"
 
-        if self.cur_user_config.info.mode == CONFIG_BASE_INDEPENDENT:
-            config_path = (
-                Path.cwd()
-                / f"data/{self.script_info.script_id}/{self.cur_user_uid}/ConfigFile"
-            )
+        config_path = self._runtime_source()
+        if self.config_base == CONFIG_BASE_INDEPENDENT:
             recover_src_user_config(config_path)
             if not config_path.exists():
                 await self.cur_user_item.set_state(status="异常")
                 return (
                     "未找到用户的 SRC 配置文件，请先在账号配置页完成 「SRC配置」 步骤"
                 )
+        self._game_client = read_src_game_client(config_path)
+        if self._game_client == "cloud_android":
+            if self.cur_user_config.info.server not in STARRAIL_CLOUD_PACKAGE_NAME:
+                await self.cur_user_item.set_state(status="异常")
+                return (
+                    "SRC 云游戏安卓端仅支持国服官服，请检查账号服务器或 SRC 客户端设置"
+                )
+            if self.cur_user_config.info.id:
+                await self.cur_user_item.set_state(status="异常")
+                return "云游戏不支持自动切换账号，请先在云游戏中登录并清空托管账号 ID"
+        elif self._game_client != "android":
+            await self.cur_user_item.set_state(status="异常")
+            return "不支持的 SRC 客户端，请在 SRC 设置中选择安卓端或云游戏安卓端"
         return "Pass"
 
     async def _prepare_account(self):
@@ -249,8 +274,10 @@ class AutoProxyTask(AutoProxyWorker):
             )
 
             # 需要用户手动更新游戏时重试无意义，直接结束本模式的重试
-            if self.script_config.run.if_check_game_update and (
-                not await self.handle_game_update(emulator_info)
+            if (
+                self._game_client == "android"
+                and self.script_config.run.if_check_game_update
+                and not await self.handle_game_update(emulator_info)
             ):
                 break
 
@@ -258,7 +285,9 @@ class AutoProxyTask(AutoProxyWorker):
                 if not await self.handle_pre_src_error("模拟器未就绪"):
                     return
                 continue
-            if self.cur_user_config.info.id:
+            if self._game_client == "cloud_android":
+                await self.script_info.set_log("正在启动 SRC，使用云游戏当前登录的账号")
+            elif self.cur_user_config.info.id:
                 manager = core.MaaFWManager
                 logged_in = await login(
                     emulator_info=emulator_info,
@@ -511,10 +540,15 @@ class AutoProxyTask(AutoProxyWorker):
 
     async def _open_emulator(self) -> DeviceInfo:
         logger.info(f"启动模拟器: {self.device.device_uid}")
+        packages = (
+            STARRAIL_CLOUD_PACKAGE_NAME
+            if self._game_client == "cloud_android"
+            else STARRAIL_PACKAGE_NAME
+        )
         self.expander.emulator_needs_close = True
         return await self.emulator.open(
             self.device.device_uid,
-            STARRAIL_PACKAGE_NAME[self.cur_user_config.info.server],
+            packages[self.cur_user_config.info.server],
         )
 
     async def _close_emulator(self) -> bool:
@@ -568,40 +602,19 @@ class AutoProxyTask(AutoProxyWorker):
         )
 
         # ── 第一段：来源落盘 ──────────────────────────────────────────
-        # 用 MAS 托管配置作为本次运行的基底。原生来源不下发 overlay ——
-        # 原生来源的事实源就是 SRC 安装目录里现有的原生配置。
-        overlay_path = None
-        if self.config_base == CONFIG_BASE_SHARED:
-            overlay_path = (
-                Path.cwd() / f"data/{self.script_info.script_id}/Default/ConfigFile"
-            )
-        elif self.config_base == CONFIG_BASE_INDEPENDENT:
-            overlay_path = (
-                Path.cwd()
-                / f"data/{self.script_info.script_id}/{self.cur_user_uid}/ConfigFile"
-            )
-        elif self.native_base:
-            native = Path.cwd() / f"data/{self.script_info.script_id}/Temp"
-            if native.is_dir():
-                overlay_path = native
-        if overlay_path is not None:
+        overlay_path = self._runtime_source()
+        if not self.native_base:
             recover_src_user_config(overlay_path)
-            # 下发前归档下发源到账号池（运行回写会覆盖它；带页面核心字段
-            # 侧车，指纹去重，失败不阻断运行）。native 池由 manager.prepare
-            # 在任务级一次性归档。原生来源无 MAS 配置目录：Temp 是安装 config/
-            # 快照、不属于 mas 池内容，跳过归档——归进 mas 池会在切到independent 来源
-            # 后恢复该备份时把安装快照写进自己的 ConfigFile（对齐
-            # restore_service「原生来源 mas 池为空」语义）
-            if not self.native_base:
-                with suppress(Exception):
-                    archive_mas_runtime_backup(
-                        self.script_info.script_id,
-                        str(self.cur_user_uid),
-                        overlay_path,
-                        overlay=read_overlay_values(self.cur_user_config),
-                        # 备份标注来源：tri_state 池跨来源恢复靠它切回
-                        base=self.config_base,
-                    )
+            # 回写前归档托管配置。原生快照已由 manager.prepare 归档，不能混入账号池。
+            with suppress(Exception):
+                archive_mas_runtime_backup(
+                    self.script_info.script_id,
+                    str(self.cur_user_uid),
+                    overlay_path,
+                    overlay=read_overlay_values(self.cur_user_config),
+                    # 备份标注来源：tri_state 池跨来源恢复靠它切回
+                    base=self.config_base,
+                )
 
         staging_path = stage_src_config_update(
             self.src_set_path,
@@ -628,7 +641,8 @@ class AutoProxyTask(AutoProxyWorker):
         # 模拟器基础配置
         if emulator_info.adb_address != "Unknown":
             src_set["Alas"]["Emulator"]["Serial"] = emulator_info.adb_address
-        src_set["Alas"]["Emulator"]["GameClient"] = "android"
+        # 与本轮拉起的应用一致，避免在重试间切换客户端或误用普通端的登录流程。
+        src_set["Alas"]["Emulator"]["GameClient"] = self._game_client
         src_set["Alas"]["Emulator"]["PackageName"] = self.cur_user_config.info.server
         src_set["Alas"]["Emulator"]["GameLanguage"] = "cn"
         src_set["Alas"]["Emulator"]["AdbRestart"] = True
