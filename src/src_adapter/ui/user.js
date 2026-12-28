@@ -482,7 +482,6 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
           h(StagePanel, { panel }),
           h(blocks.ScriptHooksBlock, { panel }),
           h(blocks.NotifyBlock, { panel }),
-          h(blocks.WebhooksBlock, { panel }),
         ])
     },
   })

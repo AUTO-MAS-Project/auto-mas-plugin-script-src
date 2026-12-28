@@ -13,7 +13,7 @@
     "script": {
       "web": {
         "panelApi": 2,
-        "blueprint": [
+        "layout": [
           {
             "use": "declarative-group",
             "props": {

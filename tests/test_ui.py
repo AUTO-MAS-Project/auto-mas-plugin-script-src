@@ -297,7 +297,7 @@ async def test_user_page_binding_and_assets(monkeypatch):
     script_page = frontend.pages["script"]["web"]
     assert script_page.panelApi == 2
     assert script_page.entry is None
-    assert [node.model_dump(exclude_none=True) for node in script_page.blueprint] == [
+    assert [node.model_dump(exclude_none=True) for node in script_page.layout] == [
         {"use": "declarative-group", "props": {"groups": ["info"]}},
         {"use": "game-binding"},
         {"use": "declarative-group", "props": {"groups": ["run", "updates"]}},
