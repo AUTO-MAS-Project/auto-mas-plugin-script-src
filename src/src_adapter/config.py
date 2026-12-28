@@ -10,10 +10,8 @@ from uuid import UUID
 
 from auto_mas_core import (
     AccountGameBinding,
-    DeclarativeBlock,
     EmulatorEntry,
     GameBinding,
-    HostBlock,
     Plugin,
     ScriptEntry,
     TagItem,
@@ -551,12 +549,6 @@ class SrcConfig(ScriptEntry):
 
     game: SrcGameBinding = Field(
         default_factory=SrcGameBinding, description="游戏与设备"
-    )
-
-    ui_blocks = (
-        DeclarativeBlock(("info",)),
-        HostBlock("game_binding"),
-        DeclarativeBlock(("run", "updates")),
     )
 
     class UpdateFields(ConfigGroup):
