@@ -47,6 +47,8 @@
 
 ### 发布验收
 
+用户可见的改动请在 [changelog.d](changelog.d/README.md) 新增一条碎片，不直接改根更新日志。发版 PR 提升版本后运行 `python scripts/changelog.py collect`；合并后仍由维护者按原办法推送版本标签发布。
+
 CI、演练和发布按插件声明的 `auto-mas-core` 依赖匹配主仓 SDK 标签。手动运行 `publish.yml` 可在 Windows 和 Linux 上严格验收，不会上传 PyPI。
 
 </details>
