@@ -15,7 +15,7 @@ keywords = ["auto-mas-plugin", "auto-mas-id:src_adapter"]
 dependencies = ["auto-mas-core>=5.10.0b4,<5.11"]
 
 [project.urls]
-Changelog = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-src/blob/master/CHANGELOG.md"
+Changelog = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-src/blob/main/CHANGELOG.md"
 Documentation = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-src/blob/master/README.md"
 Homepage = "https://auto-mas.top"
 Repository = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-src"
